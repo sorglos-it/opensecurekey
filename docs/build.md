@@ -509,14 +509,28 @@ Falle schlägt beim ersten gemeinsamen Einbinden zu.
 
 Alles übersetzt, aber das Binden brach ab:
 
-| Name | deklariert in | Lücke |
-| --- | --- | --- |
-| `osk_se050_platform_bus` | `se050/se050_platform.h` | **absichtlich** |
-| `osk_se050_platform_scp_keys` | `se050/se050_platform.h` | **absichtlich** |
-| `osk_se050_platform_channel_obj` | `se050/se050_platform.h` | **absichtlich** |
-| `osk_transport_register` | `include/osk_transport.h` | ungeschrieben |
-| `osk_transport_enable` | `include/osk_transport.h` | ungeschrieben |
-| `osk_result_text` | `include/osk_result.h` | ungeschrieben |
+| Name | deklariert in | Lücke | geschrieben am 03.11.2026 in |
+| --- | --- | --- | --- |
+| `osk_se050_platform_bus` | `se050/se050_platform.h` | **absichtlich** | `se050/se050_platform_nrf.c` |
+| `osk_se050_platform_scp_keys` | `se050/se050_platform.h` | **absichtlich** | `se050/se050_platform_nrf.c` |
+| `osk_se050_platform_channel_obj` | `se050/se050_platform.h` | **absichtlich** | `se050/se050_platform_nrf.c` |
+| `osk_transport_register` | `include/osk_transport.h` | ungeschrieben | `transport/osk_transport_core.c` |
+| `osk_transport_enable` | `include/osk_transport.h` | ungeschrieben | `transport/osk_transport_core.c` |
+| `osk_result_text` | `include/osk_result.h` | ungeschrieben | `src/osk_result_text.c` |
+
+**Alle sechs sind am 03.11.2026 geschrieben**, und damit bindet ein Abbild
+ohne `src/messbau.c`: 116 Quelldateien, FLASH 180 788 B (17,24 %), RAM
+105 484 B (40,24 %). Was dabei herauskam, steht in `docs/plan.md`,
+Punkte 23 bis 29 — darunter zwei Dinge, die man vorher nicht wissen konnte:
+dass der I²C-Treiber „rechnet noch" nicht von „ist nicht da" unterscheiden
+kann, und dass der Kommentar unten über zwei doppelt vergebene Namen
+überholt ist.
+
+**Die drei `se050_platform`-Haken sind damit erfüllt, nicht umgangen.** In
+`se050_platform_nrf.c` steht kein Schlüssel, auch keine Null: der Haken
+fragt den Erstlauf, und solange dessen Platinenhaken ein Platzhalter ist,
+meldet er `OSK_ERR_UNSUPPORTED` weiter. Ein Gerät mit diesem Abbild spricht
+seinen Chip **nicht** an — es sagt das aber.
 
 Die drei `se050_platform`-Haken sind **kein Fehler**: `se050_platform.h`
 sagt ausdrücklich „Es gibt absichtlich keine Vorgabe-Umsetzung: fehlt sie,

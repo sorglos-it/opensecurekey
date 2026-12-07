@@ -1,3 +1,10 @@
+/* I2C_BITRATE_FAST weiter unten kommt von hier. Der Baum des Bretts holt
+ * diesen Kopf nicht selbst - nachgesehen in nrf52840dk_nrf52840.dts und
+ * nrf52840.dtsi, beide ohne ihn. Ohne diese Zeile bleibt der Name
+ * unersetzt stehen und der Baubruch nennt eine Zeilennummer in einer
+ * erzeugten Datei, nicht den fehlenden Kopf. */
+#include <zephyr/dt-bindings/i2c/i2c.h>
+
 /* Was auf dem Entwicklungsbrett wo haengt.
  *
  * Das echte Geraet bekommt spaeter sein eigenes Brett; hier wird nur
@@ -63,6 +70,41 @@
 			gpios = <&gpio0 15 GPIO_ACTIVE_LOW>;
 			label = "blau";
 		};
+	};
+};
+
+/* Der Sicherheitschip haengt am I2C.
+ *
+ * i2c0 ist auf diesem Brett schon verdrahtet und liegt auf SDA = P0.26
+ * und SCL = P0.27 (nrf52840dk_nrf52840-pinctrl.dtsi, i2c0_default) - genau
+ * die zwei Beine, die der Verdrahtungsplan nennt
+ * (docs/teststand-verdrahtung.md). Es kollidiert nur mit spi0, und das ist
+ * aus; die Anzeige haengt an spi1.
+ *
+ * Adresse 0x48: Werksadresse des SE050/SE051 (AN12413). Sie steht hier und
+ * an keiner zweiten Stelle - se050_platform_nrf.c liest sie mit
+ * DT_REG_ADDR aus diesem Knoten.
+ *
+ * NICHTS DAVON IST AM BRETT GEPRUEFT. Ob der Chip unter dieser Adresse
+ * antwortet, sagt erst der erste Lauf.
+ */
+&i2c0 {
+	status = "okay";
+	/* 400 kHz. Der SE050 kann es (AN12413), und bei Nutzdaten von
+	 * mehreren hundert Byte je Befehl ist die halbe Zeit spuerbar.
+	 * Antwortet der Chip nicht, ist das das Erste, was man halbiert. */
+	clock-frequency = <I2C_BITRATE_FAST>;
+
+	se051: se051@48 {
+		/* vnd,i2c-device ist Zephyrs Bindung fuer "ein Teil am Bus,
+		 * dessen Treiber nicht von Zephyr kommt" - derselbe Fall wie
+		 * bei der Anzeige unten, die vnd,spi-device nimmt. Der
+		 * Treiber dieses Projekts spricht den Bus selbst an; der
+		 * Knoten dient nur dazu, Bus und Adresse an EINER Stelle zu
+		 * haben. */
+		compatible = "vnd,i2c-device";
+		reg = <0x48>;
+		label = "SE051C2";
 	};
 };
 

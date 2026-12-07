@@ -13,9 +13,24 @@ gezeichnet. Die Teile für den Teststand sind da.
 **Am 30.10.2026 ist das Projekt auf Stufe 3 von 4 gestiegen: es gibt ein
 Geräteabbild.** `nrf52840dk/nrf52840`, 113 Quelldateien, 309 eigene Funktionen
 darin, FLASH **177 128 B (16,89 %)**, RAM **105 292 B (40,17 %)**, gegengeprüft
-mit `arm-zephyr-eabi-size` auf das Byte. **Am Gerät gelaufen ist es nicht** —
-Stufe 4 bleibt offen. Stufen: geschrieben / übersetzt / im Abbild / am Gerät
-gelaufen.
+mit `arm-zephyr-eabi-size` auf das Byte. Stufen: geschrieben / übersetzt /
+im Abbild / am Gerät gelaufen.
+
+**Am 03.11.2026 ist daraus ein Abbild OHNE Platzhalter geworden**, und das ist
+der größere Schritt. Das Abbild vom 30.10. war der **Messbau**: sechs Namen
+fehlten, und `src/messbau.c` stellte Platzhalter, die `OSK_ERR_UNSUPPORTED`
+melden — seine erste Zeile sagt *NUR ZUM MESSEN. Kein Teil des Geraets.*
+Es hätte nicht aufs Brett gedurft, und ich hatte es zuerst trotzdem angeboten.
+Die sechs sind jetzt geschrieben (Punkt 23); gebaut wird ohne `OSK_MESSBAU`
+und ohne `--allow-multiple-definition`:
+
+| ohne Platzhalter, `nrf52840dk/nrf52840` | FLASH | RAM |
+| --- | ---: | ---: |
+| ohne RSA | **180 788 B (17,24 %)** | **105 484 B (40,24 %)** |
+
+116 Quelldateien. **Am Gerät gelaufen ist weiter nichts** — das Brett war am
+03.11.2026 nicht angeschlossen, und die J-Link-Software fehlt auf dem Rechner.
+Stufe 4 bleibt offen.
 
 **Was am 29.10.2026 selbst nachgemessen wurde**, nicht aus Meldungen
 übernommen: sechs Prüfläufe der Stränge, jeder einzeln gestartet —
@@ -911,6 +926,94 @@ Entscheidung über den Fingerabdrucksensor gefolgt.
     abgetan. Der echte Bau hat sie nicht. **Eine Erklärung, die niemand
     nachgemessen hat, ist eine Vermutung mit Haltung** — und sie hat einen
     echten Repo-Fehler einen halben Tag länger liegen lassen.
+
+23. ~~**Sechs Namen fehlten, und darum gab es kein Geräteabbild.**~~
+    **GESCHRIEBEN am 03.11.2026.** Es waren nicht sechs Kleinigkeiten,
+    sondern drei verschiedene Dinge:
+    **`osk_result_text`** (`src/osk_result_text.c`) — Klartext zu jedem
+    Rückgabewert, als `switch` und nicht als Tabelle, damit ein neuer Wert
+    ohne Text den Übersetzer warnen lässt.
+    **`osk_transport_register` / `osk_transport_enable`**
+    (`src/classes/transport/osk_transport_core.c`) — die Buchführung der
+    sieben Transporte. Der Platzhalter meldete auf beides `OSK_OK`, ohne
+    sich etwas zu merken; jetzt fliegen vier Fälle auf, die vorher als
+    *in Ordnung* durchgingen: ein Transport, den es nicht gibt, ein
+    Bearbeiter, der NULL ist, **ein Transport, der zweimal mit
+    VERSCHIEDENEN Bearbeitern angemeldet wird**, und ein Einschalten ohne
+    Bearbeiter dahinter.
+    **Die drei Platinenhaken des Sicherheitschips**
+    (`src/classes/se050/se050_platform_nrf.c`) — echter I²C-Treiber über
+    Zephyr, die Schlüssel aus dem Erstlauf, und die Kennung des
+    Anmeldeobjekts.
+    **Die Schranke aus `se050_platform.h` ist dabei NICHT aufgehoben**
+    (*Es gibt absichtlich keine Vorgabe-Umsetzung: fehlt sie, bricht das
+    Binden - und nicht erst der Betrieb mit einem Schluessel aus Nullen*).
+    Es steht kein Schlüssel in dieser Datei, auch keine Null: der Haken
+    fragt `osk_commission_active_keys()`, und weil der Erstlauf-Haken noch
+    ein Platzhalter ist, meldet er heute `OSK_ERR_UNSUPPORTED` weiter.
+    **Ein Gerät mit diesem Abbild spricht seinen Chip nicht an** — und sagt
+    das, statt es zu verschweigen.
+
+24. **Der I²C-Treiber kann „rechnet noch" nicht von „ist nicht da"
+    unterscheiden.** Der SE050 sagt „noch nicht fertig", indem er die
+    Adresse nicht bestätigt (NACK, AN12413). Eine gerissene Leitung und ein
+    fehlender Chip sehen auf dem Bus **genau gleich** aus, und der Treiber
+    des nRF52840 meldet beide als denselben Fehler. `bus_read()` meldet
+    darum `OSK_BUS_AGAIN`, den harmlosen der beiden Fälle, und lässt die
+    Zeitschranke im Treiber entscheiden. **Folge, und sie gehört ins
+    Protokoll des ersten Laufs: ein nicht angeschlossener Chip erscheint als
+    Zeitablauf, nicht als Busfehler.** Wer am Brett `OSK_ERR_TIMEOUT` sieht,
+    hat womöglich gar keinen Chip — nicht einen langsamen. Das ist keine
+    Annahme über die Hardware, sondern eine darüber, was der Treiber uns
+    sagen kann; am Brett zu prüfen ist, ob es wirklich so ankommt.
+
+25. **`power_cycle` bleibt leer, und das ist eine Entscheidung.** Der Haken
+    soll den Chip hart aus- und einschalten (ENA-Bein). Der
+    Verdrahtungsplan führt eine Leitung `RST` auf `P1.02`, und es liegt
+    nahe, dass sie am ENA hängt — **„liegt nahe" ist keine Messung.** Wäre
+    sie etwas anderes, hielte der Haken den Chip dauerhaft im Ruhezustand,
+    und das sieht aus wie ein defekter Chip. Ohne Haken meldet der Treiber
+    einen hängenden Bus nur, statt ihn falsch zu reparieren
+    (`se050_bus.h` sagt genau das). Zu messen am Brett: was `P1.02`
+    wirklich schaltet.
+
+26. **Die Kennung des Anmeldeobjekts ist gesetzt, nicht gemessen:**
+    `0x4F534B01` — die Buchstaben OSK und eine 1, wiederzuerkennen in einem
+    Speicherabzug, im freien Bereich (AN12413 überlässt dem Anwender
+    `0x00000001`–`0x7FFFFFFE`). Dieselbe Kennzeichnung wie `usb_center_tol`
+    in `cad/parameters.csv`, und aus demselben Grund.
+    **Was sie heute wert ist:** das Objekt entsteht beim Erstlauf, und der
+    ist ein Platzhalter — auf einem Chip hat es noch nie jemand angelegt.
+    Wer den Erstlauf baut, muss **genau diese** Kennung anlegen.
+
+27. **Zwei Typen für dieselbe Sache:** `osk_scp_keyset_t`
+    (`include/osk_se050.h`, `OSK_SCP_KEY_LEN`) und
+    `osk_scp03_static_keys_t` (`se050_scp03.h`, `OSK_AES_KEY_LEN`) tragen
+    beide `enc`, `mac`, `dek` zu je 16 Byte. **Der dreizehnte Fall des
+    Fehlermusters**, und diesmal vorbeugend behandelt statt nachträglich:
+    `se050_platform_nrf.c` kopiert Feld für Feld und nicht am Stück, und
+    drei `BUILD_ASSERT` lassen den Übersetzer abbrechen, falls die Längen je
+    auseinanderlaufen. **Zusammengelegt sind die beiden nicht** — das wäre
+    ein Eingriff in zwei Verträge, und er gehört entschieden, nicht
+    nebenbei gemacht.
+
+28. **Der Kommentar in `CMakeLists.txt` über zwei doppelt vergebene Namen
+    ist überholt.** Er sagt, `osk_wipe` und `osk_apdu_parse` seien zweimal
+    definiert und nur der Messbau lasse das mit
+    `-Wl,--allow-multiple-definition` durchgehen. Nachgemessen am
+    03.11.2026: **jeder Name hat genau eine Definition**, und der Bau ohne
+    Messbau bindet ohne diese Option. Der Kommentar beschreibt einen
+    behobenen Zustand — dieselbe Klasse wie der Akku-Kommentar in
+    `osk_views.h` am 30.10. Zu tun: die Option und ihre Begründung
+    entfernen, nachdem beide Richtungen ohne sie grün sind.
+
+29. **`view_confirm.c:155` kann den Seitenzähler abschneiden.** Der
+    Gerätebau warnt (`-Wformat-truncation`): `snprintf` schreibt `"%u/%u"`
+    in 12 Byte, im schlimmsten Fall braucht es 22. Es ist ein Abschneiden,
+    kein Überlauf — `snprintf` hält die Grenze. Gefunden hat es erst der
+    Gerätebau; der PC-Prüfsatz baut mit anderen Warnschaltern. Harmlos,
+    solange die Seitenzahl klein bleibt, und genau das ist nirgends
+    festgenagelt.
 
 **Daraus neu offen, beides beim Nachmessen am 30.10.2026 gefunden:**
 

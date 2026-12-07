@@ -211,13 +211,17 @@ file(GLOB_RECURSE OSK_SOURCES
 # Dateien direkt unter src/, die das Muster nicht fasst. Eine Zahl, die
 # kleiner ist als der Bau, waere genau die irreführende Angabe, die eine
 # zu kleine Groesse glaubwuerdig macht.
-set(OSK_ALL_SOURCES src/main.c src/osk_mem.c ${OSK_SOURCES})
+set(OSK_ALL_SOURCES src/main.c src/osk_mem.c src/osk_result_text.c ${OSK_SOURCES})
 list(LENGTH OSK_ALL_SOURCES OSK_SOURCE_COUNT)
 message(STATUS "osk: ${OSK_SOURCE_COUNT} Quelldateien")
-# src/main.c und src/osk_mem.c liegen direkt unter src/ und damit
-# ausserhalb des Musters oben - darum stehen sie in OSK_ALL_SOURCES
-# ausdruecklich. osk_mem.c gehoert keinem Teil, sondern allen
-# (include/osk_mem.h sagt, warum).
+# src/main.c, src/osk_mem.c und src/osk_result_text.c liegen direkt unter
+# src/ und damit ausserhalb des Musters oben - darum stehen sie in
+# OSK_ALL_SOURCES ausdruecklich. osk_mem.c und osk_result_text.c gehoeren
+# keinem Teil, sondern allen (include/osk_mem.h sagt, warum).
+#
+# ACHTUNG, die Falle dahinter: wer hier eine Datei unter src/ anlegt und
+# sie NICHT eintraegt, bekommt einen gruenen Bau ohne sie. Das Muster oben
+# fasst nur src/classes/ und src/views/.
 target_sources(app PRIVATE ${OSK_ALL_SOURCES})
 
 # Messbau: nur mit -DOSK_MESSBAU=y. Dann kommen sechs Platzhalter dazu,
